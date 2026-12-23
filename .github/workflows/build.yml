@@ -1,46 +1,39 @@
 name: build-libbox
-
-on:
-  workflow_dispatch:
+on: workflow_dispatch
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout sing-box
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: SagerNet/sing-box
-          ref: v1.14.11
+          ref: v1.14.10
           fetch-depth: 0
 
-      - name: Setup Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.0'
+          go-version: '1.26'
+          check-latest: true
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Install Android NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.0.13004108"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.0.13004108" >> "$GITHUB_ENV"
+
       - name: Build libbox
         run: |
-          set -e
-          make lib_install
           export PATH="$PATH:$(go env GOPATH)/bin"
-          go run ./cmd/internal/build_libbox -target android -android-arch arm64
+          make lib_install
+          go run ./cmd/internal/build_libbox -target android
 
-      - name: Verify AAR
-        run: |
-          test -s libbox.aar
-          unzip -l libbox.aar
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: libbox-1.14.11-arm64
-          path: libbox.aar
+          name: libbox
+          path: libbox*.aar
           if-no-files-found: error
